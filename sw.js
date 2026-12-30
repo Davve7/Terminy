@@ -1,8 +1,8 @@
 /* terminy: offline cache.
    Page: network first (always revalidated, also behind GitHub Pages 10 min cache) with a 4 s limit, then the saved copy (updates arrive as soon as you are online).
    Other files: saved copy first, refreshed in the background. */
-const V="terminy-20261230-premium-dark-icon-4";
-const CORE=["./", "manifest.webmanifest", "apple-touch-icon-v4.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "favicon-32.png", "favicon.ico"];
+const V="terminy-20261231-orange-icon-v6";
+const CORE=["./", "manifest.webmanifest", "apple-touch-icon-v6.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "favicon-32.png", "favicon.ico"];
 const EXTRA=["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"];
 const EXT=/^(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)$/;
 const PAGE="./";
