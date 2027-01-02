@@ -225,8 +225,9 @@ button:disabled{opacity:.5;cursor:default}
 .pv-pages p{color:var(--muted);text-align:center;max-width:34ch;margin:30px auto 0}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.txt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* Premium dark refresh — presentation only; storage and application logic remain unchanged. */
-:root{
+/* Premium dark refresh. The selector matches the earlier :root[data-theme="dark"] block,
+   which a bare :root could not override. */
+:root,:root[data-theme]{
   color-scheme:dark;
   --bg:#0b0f17;
   --card:#141b27;
@@ -242,7 +243,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   --c-zdravi:#34d399; --c-smlouvy:#fb7185; --c-ostatni:#94a3b8; --proj:#263e65;
 }
 body{background:radial-gradient(ellipse at 50% -180px,#1b3152 0,transparent 58%),var(--bg);color:var(--fg)}
-.wrap{max-width:720px;padding-top:calc(22px + env(safe-area-inset-top,0px));gap:18px}
+.wrap{max-width:720px;padding-top:22px;gap:18px}
 header{align-items:center;padding:4px 2px 8px}
 h1{font-size:clamp(1.55rem,6vw,2rem);letter-spacing:-.04em}
 .sub{color:#9db0ca}
@@ -250,7 +251,7 @@ h1{font-size:clamp(1.55rem,6vw,2rem);letter-spacing:-.04em}
 .ghost:active,.btn:active,.chip:active,.done:active{transform:scale(.98)}
 .tabs{background:#101a29;border:1px solid #26364d;border-radius:14px;padding:4px;gap:4px}
 .tabs button{border-radius:10px;padding:11px 8px;color:#93a5bf}
-.tabs button[aria-selected="true"]{background:linear-gradient(135deg,#245da8,#347fe8);color:#fff;box-shadow:0 3px 12px #1d5ca855}
+.tabs button[aria-selected="true"]{background:linear-gradient(135deg,#1e4f91,#2563eb);color:#fff;box-shadow:0 3px 12px #1d5ca855}
 input,textarea,select{background:#101927;border-color:#2b3c53;color:var(--fg);border-radius:11px}
 input::placeholder,textarea::placeholder{color:#71829a}
 input:focus,textarea:focus,select:focus{border-color:#438df4;box-shadow:0 0 0 3px #3b82f626;outline:none}
@@ -271,7 +272,8 @@ input:focus,textarea:focus,select:focus{border-color:#438df4;box-shadow:0 0 0 3p
 .card h3{color:#edf4ff}
 .tools{gap:10px}
 .btn{background:#172335;border-color:#31445e;color:#e5efff;border-radius:11px}
-.btn.pri,.fab{background:linear-gradient(135deg,#2563eb,#4095ff);border-color:#3b82f6;color:#fff;box-shadow:0 8px 22px #1d4ed844}
+.btn.pri,.fab{background:linear-gradient(135deg,#1d4ed8,#2563eb);border-color:#3b82f6;color:#fff;box-shadow:0 8px 22px #1d4ed844}
+.kind.cost{color:#9cc3ff}
 .btn.del{color:#ff9298}
 .fab{font-weight:700;letter-spacing:.01em}
 .panel{background:#111a27;border:1px solid #2a3c53;border-radius:20px 20px 0 0;box-shadow:0 -12px 40px #0008}
@@ -290,14 +292,17 @@ input:focus,textarea:focus,select:focus{border-color:#438df4;box-shadow:0 0 0 3p
 .viewer{background:#05080d}
 #q,#hq{min-height:48px}
 @media(min-width:560px){
- .tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
  .item{padding:15px}
 }
 @media(max-width:390px){
  .item{grid-template-columns:56px minmax(0,1fr);gap:10px}
  .item>.done{grid-column:2;justify-self:start}
- .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .tile{padding:12px 9px}
+ .tile b{font-size:1.35rem}
 }
+/* version line */
+.appver{color:var(--muted);font-size:.76rem;text-align:center;margin:10px 0 0;font-variant-numeric:tabular-nums}
+.appver b{color:var(--fg);font-weight:600}
 
 </style>
 </head>
@@ -334,6 +339,7 @@ input:focus,textarea:focus,select:focus{border-color:#438df4;box-shadow:0 0 0 3p
     <div id="hlist"></div>
   </div>
   <div id="overview" hidden></div>
+  <p class="appver" id="appver"></p>
 </div>
 <button class="fab" id="add" type="button">+ Přidat termín</button>
 <div class="toast" id="toast" role="status" hidden><span id="toast-t"></span><button type="button" id="toast-b" hidden></button></div>
@@ -480,6 +486,7 @@ input:focus,textarea:focus,select:focus{border-color:#438df4;box-shadow:0 0 0 3p
 <div class="sheet" id="bsheet" hidden>
   <div class="panel">
     <h2>Záloha a data</h2>
+    <p id="b-ver"></p>
     <p>Data jsou uložená jen v tomto zařízení a nikam se neodesílají. Smazáním aplikace z plochy nebo vymazáním dat webu zmizí, proto si zálohu ukládej do Souborů nebo na iCloud.</p>
     <p id="b-size"></p>
     <h4>Záloha (JSON)</h4>
@@ -589,19 +596,19 @@ function occurrences(items,todayIso,months=12){
       continue;
     }
     const span=it.every.u==="d"?it.every.n:(it.every.u==="y"?it.every.n*12:it.every.n)*30.436875;
-    /* Fixed-date schedules stay anchored to their original calendar date. If the current
-       occurrence was clamped (e.g. 31 Jan -> 28 Feb), projecting from it.date would
-       incorrectly drift later occurrences to the 28th. Keep anchor for projections,
-       but show only occurrences at or after the currently active due date. */
-    const base=it.mode==="due"&&isDate(it.anchor)?it.anchor:it.date;
+    /* The current due date always counts. After it, a fixed schedule (mode "due") follows its anchor,
+       so a date clamped to a short month (31 Jan -> 28 Feb) does not drift to the 28th;
+       a schedule counted from the day it was done follows the current due date. */
+    const emit=due=>{const a=it.notice>0?addDays(due,-it.notice):due,d=P(a);if(d>=end)return false;
+      if(d>=start)out.push({it,date:a,m:(d.getFullYear()-start.getFullYear())*12+d.getMonth()-start.getMonth(),late:a<todayIso});return true};
+    const fromAnchor=it.mode==="due"&&isDate(it.anchor)&&it.anchor<it.date;
+    if(fromAnchor&&!emit(it.date))continue;
+    const base=fromAnchor?it.anchor:it.date;
     const k0=Math.max(0,Math.floor(dayDiff(iso(start),base)/span)-2);
     for(let k=k0;k<k0+5000;k++){
       const due=addInterval(base,it.every,k);
-      if(due<it.date)continue;
-      const a=it.notice>0?addDays(due,-it.notice):due,d=P(a);
-      if(d>=end)break;
-      if(d<start)continue;
-      out.push({it,date:a,m:(d.getFullYear()-start.getFullYear())*12+d.getMonth()-start.getMonth(),late:a<todayIso});
+      if(fromAnchor&&due<=it.date)continue;
+      if(!emit(due))break;
     }
   }
   return out.sort((x,y)=>x.date.localeCompare(y.date));
@@ -616,6 +623,9 @@ function dueAlerts(it,todayIso){
   return out;
 }
 /*CORE-END*/
+
+/* ---------- app version: change it here with every release (also in sw.js) ---------- */
+const APP_VERSION="2.3",APP_DATE="2027-01-02";
 
 /* ---------- storage: IndexedDB in this browser only, localStorage as fallback ---------- */
 const KEY="terminy-v1",META="terminy-meta",PREV="terminy-prev";
@@ -1373,8 +1383,9 @@ $("f-del").onclick=async()=>{
 async function restoreFromTrash(id){const it=items.find(i=>i.id===id);if(!it)return;const was=it.deleted;it.deleted=null;if(await persist()){render();renderTrash();toast("Vráceno.")}else it.deleted=was}
 $("f-reopen").onclick=async()=>{
   const it=items.find(i=>i.id===editId);if(!it)return;
-  const was={status:it.status,doneAt:it.doneAt,date:it.date};
+  const was={status:it.status,doneAt:it.doneAt,date:it.date,anchor:it.anchor};
   it.status="active";it.doneAt=null;if(!isDate(it.date)||P(it.date)<P(todayIso))it.date=todayIso;
+  if(it.date!==was.date)it.anchor=it.date;
   if(await persist()){closeSheets();render();toast("Termín je znovu aktivní.")}else Object.assign(it,was);
 };
 
@@ -1552,7 +1563,7 @@ function renderBackupNote(){
   const due=backupDue();$("backup").classList.toggle("due",due);$("backupNote").hidden=!due;
   if(due)$("backupNote").textContent=meta.lastBackup?`Poslední záloha je z ${fmtD(meta.lastBackup)}. Ulož novou přes Záloha a data.`:"Ještě nemáš zálohu. Ulož ji přes Záloha a data, ať o termíny nepřijdeš.";
 }
-const backupObj=()=>({app:"terminy",v:5,saved:new Date().toISOString(),items,meta:{cats:meta.cats,budgets:meta.budgets,backupEvery:meta.backupEvery,bigCost:meta.bigCost}});
+const backupObj=()=>({app:"terminy",v:5,appVersion:APP_VERSION,saved:new Date().toISOString(),items,meta:{cats:meta.cats,budgets:meta.budgets,backupEvery:meta.backupEvery,bigCost:meta.bigCost}});
 const backupJson=()=>JSON.stringify(backupObj(),null,1);
 const allRefs=()=>{const m=new Map();for(const it of items)for(const h of it.history)for(const f of h.files)m.set(f.id,f);return m};
 /* the file backup carries the photos and PDFs too. They are read when the panel opens, because iPhone
@@ -1591,7 +1602,7 @@ function parseBackup(text){
     const m=/^data:(image\/(?:jpeg|png|webp)|application\/pdf);base64,/.exec(a.data);if(!m)continue;
     atts[id]={name:String(a.name||"příloha").slice(0,120),type:m[1],size:Number.isFinite(+a.size)?+a.size:0,data:a.data};
   }
-  return {items:arr,meta:d&&d.meta||null,saved:d&&typeof d.saved==="string"?d.saved:null,atts};
+  return {items:arr,meta:d&&d.meta||null,saved:d&&typeof d.saved==="string"?d.saved:null,atts,ver:d&&typeof d.appVersion==="string"?d.appVersion.slice(0,12):null};
 }
 function resetFile(){pendingFile=null;$("b-file").value="";$("b-file-info").hidden=true;$("b-file-apply").hidden=true;disarm($("b-file-apply"),"Nahradit data zálohou")}
 const snapValid=p=>p&&Array.isArray(p.items)&&typeof p.saved==="string"&&!isNaN(new Date(p.saved))&&dayDiff(todayIso,iso(new Date(p.saved)))<=30;
@@ -1624,7 +1635,7 @@ function describeBackup(b,fname){
   const cur=sample?0:visibleItems().length;
   const na=Object.keys(b.atts||{}).length,refs=b.items.reduce((s,x)=>s+(Array.isArray(x.history)?x.history:[]).reduce((t,h)=>t+(h&&Array.isArray(h.files)?h.files.length:0),0),0);
   const att=na?`, ${na} ${pl(na,"příloha","přílohy","příloh")}`:refs?", bez příloh (fotky a PDF musí být v zařízení)":"";
-  return `${fname?fname+": ":""}záloha${saved?` z ${saved}`:""}, ${n} ${pl(n,"termín","termíny","termínů")}${att}. Teď máš ${cur} ${pl(cur,"termín","termíny","termínů")}. Obnovení je přepíše, ale půjde vrátit.`;
+  return `${fname?fname+": ":""}záloha${saved?` z ${saved}`:""}${b.ver?` (verze ${b.ver})`:""}, ${n} ${pl(n,"termín","termíny","termínů")}${att}. Teď máš ${cur} ${pl(cur,"termín","termíny","termínů")}. Obnovení je přepíše, ale půjde vrátit.`;
 }
 $("backup").onclick=async()=>{
   const n=sample?0:visibleItems().length;
@@ -1683,6 +1694,13 @@ $("s-badge").onclick=async()=>{try{await Notification.requestPermission()}catch(
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){const old=todayIso;setToday();if(todayIso!==old)render()}});
 let openAddOnBoot=false;
 try{const q=new URLSearchParams(location.search);if(["over","list","hist"].includes(q.get("view")))view=q.get("view");if(q.has("add")){view="list";openAddOnBoot=true}}catch(e){}
+
+function showVersion(){
+  const d=fmtD(APP_DATE);
+  $("appver").innerHTML=`Termíny a revize · <b>verze ${APP_VERSION}</b> · ${d}`;
+  $("b-ver").textContent=`Verze aplikace ${APP_VERSION} z ${d}.`;
+}
+showVersion();
 
 /* ---------- boot ---------- */
 (async()=>{
